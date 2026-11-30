@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # ArchieHeadless - automated headless Arch Linux install with SSH, Docker and Docker Compose.
+# Designed for Proxmox (KVM/QEMU) virtual machines, not bare metal.
 # Run as root from the Arch ISO live environment. WIPES the target disk.
 #
 #   curl -fsSL https://raw.githubusercontent.com/<user>/ArchieHeadless/main/install.sh | bash
@@ -134,13 +135,12 @@ main() {
 
   # Base system
   timedatectl set-ntp true || true
-  local CPU_UCODE="" BOOT_PKGS=""
-  grep -q GenuineIntel /proc/cpuinfo && CPU_UCODE="intel-ucode"
-  grep -q AuthenticAMD /proc/cpuinfo && CPU_UCODE="amd-ucode"
+  # VM guest: no microcode or hardware firmware needed
+  local BOOT_PKGS=""
   [[ $UEFI == 1 ]] || BOOT_PKGS="grub"
   # shellcheck disable=SC2086
-  pacstrap -K /mnt base linux linux-firmware ${CPU_UCODE} ${BOOT_PKGS} \
-    sudo openssh nano vim git curl wget htop man-db \
+  pacstrap -K /mnt base linux ${BOOT_PKGS} \
+    qemu-guest-agent sudo openssh nano vim git curl wget htop man-db \
     docker docker-compose docker-buildx \
     ${EXTRA_PACKAGES}
   genfstab -U /mnt >> /mnt/etc/fstab
@@ -181,7 +181,7 @@ EOF
 
   arch-chroot /mnt /usr/bin/env \
     TZ_NAME="${TIMEZONE}" USERNAME="${USERNAME}" UEFI="${UEFI}" \
-    TARGET_DISK="${TARGET_DISK}" ROOT_PART="${ROOT_PART}" CPU_UCODE="${CPU_UCODE}" \
+    TARGET_DISK="${TARGET_DISK}" ROOT_PART="${ROOT_PART}"\
     bash -euo pipefail <<'CHROOT'
 ln -sf "/usr/share/zoneinfo/${TZ_NAME}" /etc/localtime
 hwclock --systohc || true
@@ -193,7 +193,7 @@ echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
 chmod 440 /etc/sudoers.d/10-wheel
 
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
-systemctl enable systemd-networkd systemd-resolved systemd-timesyncd sshd docker
+systemctl enable systemd-networkd systemd-resolved systemd-timesyncd sshd docker qemu-guest-agent
 
 if [[ "${UEFI}" == 1 ]]; then
   bootctl install
@@ -202,7 +202,6 @@ if [[ "${UEFI}" == 1 ]]; then
   {
     echo "title   Arch Linux"
     echo "linux   /vmlinuz-linux"
-    [[ -n "${CPU_UCODE}" ]] && echo "initrd  /${CPU_UCODE}.img"
     echo "initrd  /initramfs-linux.img"
     echo "options root=PARTUUID=${PARTUUID} rw"
   } > /boot/loader/entries/arch.conf
