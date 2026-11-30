@@ -140,7 +140,7 @@ main() {
   [[ $UEFI == 1 ]] || BOOT_PKGS="grub"
   # shellcheck disable=SC2086
   pacstrap -K /mnt base linux ${BOOT_PKGS} \
-    qemu-guest-agent sudo openssh nano vim git curl wget htop man-db \
+    qemu-guest-agent fail2ban sudo openssh nano vim git curl wget htop man-db \
     docker docker-compose docker-buildx \
     ${EXTRA_PACKAGES}
   genfstab -U /mnt >> /mnt/etc/fstab
@@ -175,6 +175,11 @@ EOF
   printf 'PermitRootLogin %s\nPasswordAuthentication yes\n' "${PRL}" \
     > /mnt/etc/ssh/sshd_config.d/10-archieheadless.conf
 
+  # fail2ban: ban an IP after 5 failed SSH logins (Arch logs to the journal)
+  mkdir -p /mnt/etc/fail2ban/jail.d
+  printf '[sshd]\nenabled  = true\nbackend  = systemd\nmaxretry = 5\n' \
+    > /mnt/etc/fail2ban/jail.d/sshd.local
+
   # Passwords go through a root-only file, never argv
   (umask 077; printf 'root:%s\n%s:%s\n' "${ROOT_PASSWORD}" "${USERNAME}" "${USER_PASSWORD}" \
     > /mnt/root/.archie-secrets)
@@ -193,7 +198,7 @@ echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
 chmod 440 /etc/sudoers.d/10-wheel
 
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
-systemctl enable systemd-networkd systemd-resolved systemd-timesyncd sshd docker qemu-guest-agent
+systemctl enable systemd-networkd systemd-resolved systemd-timesyncd sshd docker qemu-guest-agent fail2ban
 
 if [[ "${UEFI}" == 1 ]]; then
   bootctl install

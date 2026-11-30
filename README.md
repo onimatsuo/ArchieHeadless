@@ -28,6 +28,7 @@ and run `bash install.sh config.env`.
 - ESP + systemd-boot (UEFI) or BIOS boot + GRUB, optional swap, ext4 root
 - Static IP via systemd-networkd + systemd-resolved
 - `openssh` enabled; password auth on; root SSH off unless you opt in
+- `fail2ban` bans an IP after 5 failed SSH logins (default 10 min ban)
 - User in `wheel` (sudo) and `docker` groups
 - `qemu-guest-agent` enabled (turn on **Options > QEMU Guest Agent** in Proxmox)
 - `docker`, `docker-compose`, `docker-buildx` enabled at boot, with log rotation
