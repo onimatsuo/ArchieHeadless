@@ -7,7 +7,7 @@ Automated headless Arch Linux installer with SSH, Docker and Docker Compose.
 Boot the official Arch ISO (UEFI or BIOS), make sure it has internet, then:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<your-user>/ArchieHeadless/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/onimatsuo/ArchieHeadless/main/install.sh | bash
 ```
 
 You are prompted for target disk, hostname, username, user and root
